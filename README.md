@@ -20,6 +20,7 @@ frontend/
   lib/api.ts             # HTTP client for the backend
 docker-compose.yml      # dev mode: hot-reload, code bind-mounted
 docker-compose.gpu.yml  # GPU overlay (NVIDIA Container Toolkit)
+docker-compose.prod.yml # production: optimized builds, Traefik labels
 start.sh / start.bat     # backend locally without Docker (uv)
 frontend/start.sh        # frontend locally without Docker (npm)
 ```
@@ -48,12 +49,21 @@ The standard PyTorch wheel bundles its own CUDA runtime: the same image works on
 
 ### Production build
 
-The provided `docker-compose.yml` is for dev. For a production image (built and optimized frontend, no hot-reload):
+`docker-compose.prod.yml` builds the optimized frontend (`runner` stage, no hot-reload) and runs the backend without `--reload`, with no source bind-mounts — code is baked into the images. It's set up to sit behind an existing [Traefik](https://doc.traefik.io/traefik/) reverse proxy on an external Docker network:
 
 ```bash
-docker build -t torchxrayvision-frontend:prod --target runner ./frontend
-docker build -t torchxrayvision-backend:prod ./backend   # same Dockerfile, drop --reload from the CMD if needed
+docker network create web   # skip if it already exists / Traefik already created it
+docker compose -f docker-compose.prod.yml up -d --build
 ```
+
+This assumes:
+- Traefik is already running, attached to the `web` network, with a `cloudflare` certresolver configured for TLS.
+- DNS for the configured host (`x-ray-analysis.helektrika.com` by default — edit the `Host(...)` rules in `docker-compose.prod.yml` for your own domain) points at this machine.
+- No ports are published to the host directly; Traefik reaches both containers over the `web` network using the `traefik.http.services.*.loadbalancer.server.port` labels.
+
+Frontend and API are served from the same host, with Traefik path-routing `/api` to the backend (see the `PathPrefix` + `priority` labels) and everything else to the frontend. Because `NEXT_PUBLIC_API_URL` is inlined into the client bundle at **build** time (not read at container start), it's passed as a Docker build `arg` — defaulting to the site's own origin — rather than a runtime `environment:` entry; override it with `NEXT_PUBLIC_API_URL=https://your-domain docker compose -f docker-compose.prod.yml up -d --build` if you change the domain.
+
+The backend intentionally runs a single uvicorn worker: device preference and the loaded-model cache live in an in-process singleton with no cross-process shared state, so multiple workers would make `POST /api/device` inconsistent and reload models redundantly in memory.
 
 ## Option B — Without Docker
 

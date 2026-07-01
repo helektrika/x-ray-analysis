@@ -1,0 +1,88 @@
+# Production compose file: optimized builds (frontend "runner" stage, no
+# hot-reload, no source bind-mounts), routed through an existing Traefik
+# instance via labels on the external "web" network.
+#
+# Prerequisites:
+#   - The "web" network already exists and Traefik is attached to it:
+#       docker network create web   (skip if it already exists)
+#   - DNS for x-ray-analysis.helektrika.com points at this host.
+#   - Traefik has a "cloudflare" certresolver configured.
+#
+# Usage:
+#   docker compose -f docker-compose.prod.yml up -d --build
+#
+# NOTE on NEXT_PUBLIC_API_URL: Next.js inlines NEXT_PUBLIC_* variables into
+# the client-side bundle at BUILD time, not at container start. That's why
+# it's passed as a build "arg" below (consumed by the ARG/ENV in
+# frontend/Dockerfile's builder stage) rather than as a runtime
+# "environment:" entry -- setting it at runtime would have no effect on the
+# already-built pages. Frontend and API share the same public host, with
+# Traefik path-routing "/api" to the backend, so the API base URL is just
+# the site's own origin.
+
+networks:
+  web:
+    external: true
+
+services:
+  backend:
+    build:
+      context: ./backend
+    image: torchxrayvision-backend:prod
+    # Same image as dev, just without --reload. Deliberately single-worker:
+    # device preference and the loaded-model cache live in an in-process
+    # ModelManager singleton (see backend/app/model_manager.py) with no
+    # shared state across processes, so running multiple uvicorn workers
+    # would make POST /api/device only affect whichever worker handles that
+    # request, and would reload/duplicate models in memory per worker.
+    command: ["uv", "run", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+    volumes:
+      # Cache downloaded model weights across container restarts.
+      - torchxrayvision-cache:/root/.torchxrayvision
+    # Uncomment to expose an NVIDIA GPU to the backend container (requires
+    # the NVIDIA Container Toolkit installed on the Docker host), then set
+    # device to "gpu" or "auto" via POST /api/device.
+    # deploy:
+    #   resources:
+    #     reservations:
+    #       devices:
+    #         - driver: nvidia
+    #           count: all
+    #           capabilities: [gpu]
+    restart: unless-stopped
+    networks:
+      - web
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.xray_api.rule=Host(`x-ray-analysis.helektrika.com`) && PathPrefix(`/api`)
+      - traefik.http.routers.xray_api.entrypoints=websecure
+      - traefik.http.routers.xray_api.tls=true
+      - traefik.http.routers.xray_api.tls.certresolver=cloudflare
+      - traefik.http.routers.xray_api.priority=100
+      - traefik.http.services.xray_api.loadbalancer.server.port=8000
+      - traefik.http.middlewares.redirect-to-https.redirectscheme.scheme=websecure
+
+  frontend:
+    build:
+      context: ./frontend
+      target: runner
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-https://x-ray-analysis.helektrika.com}
+    image: torchxrayvision-frontend:prod
+    depends_on:
+      - backend
+    restart: unless-stopped
+    networks:
+      - web
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.xray_frontend.rule=Host(`x-ray-analysis.helektrika.com`)
+      - traefik.http.routers.xray_frontend.entrypoints=websecure
+      - traefik.http.routers.xray_frontend.tls=true
+      - traefik.http.routers.xray_frontend.tls.certresolver=cloudflare
+      - traefik.http.routers.xray_frontend.priority=10
+      - traefik.http.services.xray_frontend.loadbalancer.server.port=3000
+      - traefik.http.middlewares.redirect-to-https.redirectscheme.scheme=websecure
+
+volumes:
+  torchxrayvision-cache:
