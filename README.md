@@ -96,7 +96,9 @@ First analysis call: torchxrayvision downloads the chosen model's weights from G
 
 ### Clickable examples (no upload needed)
 
-Drop images (`.png`, `.jpg`, `.jpeg`, `.webp`) into `frontend/public/examples/`: they automatically appear as clickable thumbnails in the "Examples" section of the UI (route `/api/examples`, generated dynamically — no rebuild needed, including inside the dev container which bind-mounts this folder). The filename becomes the label (`cardiomegaly-01.png` → "Cardiomegaly 01"). No images are included by default: see `frontend/public/examples/README.md`.
+Drop images (`.png`, `.jpg`, `.jpeg`, `.webp`) into `frontend/public/examples/`: they automatically appear as clickable thumbnails in the "Examples" section of the UI (route `/examples-list`, generated dynamically — no rebuild needed, including inside the dev container which bind-mounts this folder). The filename becomes the label (`cardiomegaly-01.png` → "Cardiomegaly 01"). No images are included by default: see `frontend/public/examples/README.md`.
+
+Note: this route deliberately lives outside `/api/*`. In production, Traefik routes `Host(...) && PathPrefix(/api)` straight to the FastAPI backend (see `docker-compose.prod.yml`), which has no such route of its own — anything placed under `/api` on the frontend would 404 before ever reaching Next.js.
 
 ## API
 

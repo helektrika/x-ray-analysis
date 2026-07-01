@@ -97,10 +97,12 @@ export async function predictImage(file: File, model: string): Promise<Predictio
 }
 
 export async function fetchExamples(): Promise<ExampleImage[]> {
-  // Served by this Next.js app itself (app/api/examples/route.ts), not the
-  // FastAPI backend -- deliberately a relative URL, no API_BASE prefix.
+  // Served by this Next.js app itself (app/examples-list/route.ts), not the
+  // FastAPI backend -- deliberately a relative URL, no API_BASE prefix, and
+  // deliberately NOT under /api/* (in production, Traefik routes /api/*
+  // straight to the backend, which would 404 this).
   try {
-    const res = await fetch("/api/examples", { cache: "no-store" });
+    const res = await fetch("/examples-list", { cache: "no-store" });
     if (!res.ok) return [];
     const data = (await res.json()) as { examples?: ExampleImage[] };
     return data.examples ?? [];
