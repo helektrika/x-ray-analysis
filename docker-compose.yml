@@ -1,0 +1,48 @@
+# Development compose file: hot-reload on both services, source code
+# bind-mounted so edits on the host are picked up without rebuilding.
+# For a production build, use the "builder"/"runner" stages in
+# frontend/Dockerfile directly (docker build --target runner ...).
+services:
+  backend:
+    build:
+      context: ./backend
+    image: torchxrayvision-backend:dev
+    ports:
+      - "8000:8000"
+    volumes:
+      # Live-reload: uvicorn --reload watches this and restarts on change.
+      - ./backend/app:/app/app
+      # Cache downloaded model weights across container restarts.
+      - torchxrayvision-cache:/root/.torchxrayvision
+    # Uncomment to expose an NVIDIA GPU to the backend container (requires
+    # the NVIDIA Container Toolkit installed on the Docker host), then set
+    # device to "gpu" or "auto" via POST /api/device.
+    # deploy:
+    #   resources:
+    #     reservations:
+    #       devices:
+    #         - driver: nvidia
+    #           count: all
+    #           capabilities: [gpu]
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+      target: dev
+    image: torchxrayvision-frontend:dev
+    environment:
+      NEXT_PUBLIC_API_URL: http://localhost:8000
+      WATCHPACK_POLLING: "true" # reliable file-change detection on bind mounts
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+      - /app/.next
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+volumes:
+  torchxrayvision-cache:

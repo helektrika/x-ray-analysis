@@ -1,0 +1,21 @@
+[project]
+name = "torchxrayvision-backend"
+version = "1.0.0"
+description = "FastAPI backend for TorchXRayVision inference (CPU/GPU configurable)"
+requires-python = ">=3.10,<3.13"
+dependencies = [
+    "fastapi>=0.110",
+    "uvicorn[standard]>=0.29",
+    "python-multipart>=0.0.9",
+    "torch>=2.2",
+    "torchvision>=0.17",
+    "torchxrayvision>=1.2.1",
+    "numpy>=1.23",
+    "pillow>=10.0",
+    "scikit-image>=0.22",
+    "pydantic>=2.0",
+]
+
+# This is an application, not a library -- don't try to build/install it as a package.
+[tool.uv]
+package = false
