@@ -350,7 +350,7 @@ export default function XRayAnalyzer() {
     <>
       <header>
         <h1>TorchXRayVision</h1>
-        <p>Chest X-ray analysis — local inference, CPU or GPU</p>
+        <p>Chest X-ray analysis  local inference, CPU or GPU</p>
       </header>
 
       <main>
@@ -394,7 +394,7 @@ export default function XRayAnalyzer() {
               <>
                 <span className="dot" style={{ background: dotColor }} />
                 Using: <b>{device.resolved_device.toUpperCase()}</b>
-                {device.cuda_device_name ? ` (${device.cuda_device_name})` : ""} — GPU available:{" "}
+                {device.cuda_device_name ? ` (${device.cuda_device_name})` : ""}  GPU available:{" "}
                 <b>{device.cuda_available ? "yes" : "no"}</b>
               </>
             ) : (
@@ -405,7 +405,7 @@ export default function XRayAnalyzer() {
           <label>Examples</label>
           {examples.length === 0 ? (
             <div className="examples-hint">
-              No examples yet — drop images into{" "}
+              No examples yet  drop images into{" "}
               <code>frontend/public/examples/</code>.
             </div>
           ) : (
